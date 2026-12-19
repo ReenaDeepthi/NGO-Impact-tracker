@@ -1,0 +1,6 @@
+{
+  "name": "NGO ImpactTrack AI",
+  "description": "Programme Monitoring Dashboard for non-technical NGO staff to track enrolment, activities, attendance, and beneficiary outcomes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
