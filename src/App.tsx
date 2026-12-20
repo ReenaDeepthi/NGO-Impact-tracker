@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Layout } from './components/Layout';
 import { ConfirmModal } from './components/ConfirmModal';
+import { DashboardReportModal } from './components/DashboardReportModal';
 import { ReportModal } from './components/ReportModal';
 import { DashboardPage } from './pages/DashboardPage';
 import { BeneficiariesPage } from './pages/BeneficiariesPage';
@@ -59,6 +60,7 @@ export default function App() {
   );
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [dashboardReportModalOpen, setDashboardReportModalOpen] = useState(false);
 
   const metrics = useMemo(() => calculateProgrammeMetrics(dataset), [dataset]);
 
@@ -256,7 +258,7 @@ export default function App() {
             dataset={dataset}
             metrics={metrics}
             onNavigate={setActivePage}
-            onOpenReport={() => setReportModalOpen(true)}
+            onOpenReport={() => setDashboardReportModalOpen(true)}
           />
         )}
         {activePage === 'beneficiaries' && (
@@ -303,6 +305,13 @@ export default function App() {
           />
         )}
       </Layout>
+
+      <DashboardReportModal
+        open={dashboardReportModalOpen}
+        dataset={dataset}
+        metrics={metrics}
+        onClose={() => setDashboardReportModalOpen(false)}
+      />
 
       <ReportModal
         open={reportModalOpen}

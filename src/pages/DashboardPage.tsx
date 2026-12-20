@@ -916,7 +916,7 @@ export function DashboardPage({
           </div>
           {hasEnrolmentData ? (
             <>
-              <div className="h-56 sm:h-64 w-full">
+              <div data-dashboard-chart="enrolment" className="h-56 sm:h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={metrics.orderedSummary} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
                     <defs>
@@ -969,7 +969,7 @@ export function DashboardPage({
           </div>
           {hasAttendanceData ? (
             <>
-              <div className="h-56 sm:h-64 w-full">
+              <div data-dashboard-chart="attendance" className="h-56 sm:h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={metrics.attendanceSeries} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
                     <defs>
@@ -1065,7 +1065,7 @@ export function DashboardPage({
           </div>
           {sessionsChartHasData ? (
             <>
-              <div className="h-56 sm:h-64 w-full">
+              <div data-dashboard-chart="sessions" className="h-56 sm:h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={sessionsChartData} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
                     <defs>
@@ -1116,7 +1116,7 @@ export function DashboardPage({
           </div>
           {hasOutcomesData ? (
             <>
-              <div className="h-56 sm:h-64 w-full">
+              <div data-dashboard-chart="outcomes" className="h-56 sm:h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={metrics.outcomeSeries} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
                     <defs>
