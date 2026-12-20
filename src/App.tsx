@@ -299,6 +299,7 @@ export default function App() {
             onUndoHistory={handleUndoHistory}
             onClearHistory={handleClearHistory}
             onResetSampleClick={() => setResetModalOpen(true)}
+            onNavigate={setActivePage}
           />
         )}
       </Layout>

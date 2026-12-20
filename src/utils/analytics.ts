@@ -798,3 +798,192 @@ export function calculateProgrammeMetrics(dataset: ProgrammeDataset): ProgrammeM
     warnings,
   };
 }
+
+/**
+ * Generates a plain-English attendance trend caption directly from the loaded series.
+ * Mentions the lowest month (e.g. "with a dip to 76.0% in March") ONLY when at least
+ * one period falls below the given target line. Never hard-coded.
+ */
+export function buildAttendanceTrendCaption(
+  points: { month: string; attendancePercent: number | null }[],
+  threshold: number
+): string {
+  const valid = points.filter(
+    (p): p is { month: string; attendancePercent: number } =>
+      p.attendancePercent !== null && Number.isFinite(p.attendancePercent)
+  );
+  if (valid.length === 0) return '';
+  if (valid.length === 1) {
+    const only = valid[0];
+    return only.attendancePercent < threshold
+      ? `Attendance was ${formatPercent(only.attendancePercent)} in ${only.month}, below our ${threshold}% target.`
+      : `Attendance was ${formatPercent(only.attendancePercent)} in ${only.month}.`;
+  }
+
+  const first = valid[0];
+  const last = valid[valid.length - 1];
+  const base = `Attendance moved from ${formatPercent(first.attendancePercent)} in ${first.month} to ${formatPercent(last.attendancePercent)} in ${last.month}`;
+
+  const belowTarget = valid.filter((p) => p.attendancePercent < threshold);
+  if (belowTarget.length === 0) {
+    return `${base}.`;
+  }
+
+  let lowestIdx = 0;
+  for (let i = 1; i < valid.length; i += 1) {
+    if (valid[i].attendancePercent < valid[lowestIdx].attendancePercent) {
+      lowestIdx = i;
+    }
+  }
+  const lowest = valid[lowestIdx];
+  if (lowestIdx > 0 && lowestIdx < valid.length - 1) {
+    return `${base}, with a dip to ${formatPercent(lowest.attendancePercent)} in ${lowest.month}.`;
+  }
+  return `${base} (lowest: ${formatPercent(lowest.attendancePercent)} in ${lowest.month}, below the ${threshold}% target).`;
+}
+
+export interface ConsistencyCheckResult {
+  check: string;
+  description: string;
+  status: 'passed' | 'failed' | 'not_applicable';
+  checkedCount: number;
+  mismatchCount: number;
+}
+
+/**
+ * Runs explicit, deterministic reconciliation checks against the loaded dataset
+ * so AI analysis only states checks that were actually performed.
+ */
+export function buildConsistencyChecks(
+  dataset: ProgrammeDataset,
+  metrics: ProgrammeMetrics
+): ConsistencyCheckResult[] {
+  const checks: ConsistencyCheckResult[] = [];
+
+  // 1. Attendance % matches present ÷ records (within 0.15 percentage points for rounding)
+  let attFormulaChecked = 0;
+  let attFormulaMismatches = 0;
+  for (const row of dataset.attendanceRecords) {
+    if (
+      row.presentCount !== null &&
+      row.attendanceRecords !== null &&
+      row.attendanceRecords > 0 &&
+      row.attendancePercent !== null
+    ) {
+      attFormulaChecked += 1;
+      const computed = (row.presentCount / row.attendanceRecords) * 100;
+      if (Math.abs(computed - row.attendancePercent) > 0.15) {
+        attFormulaMismatches += 1;
+      }
+    }
+  }
+  checks.push({
+    check: 'attendance_percent_matches_present_divided_by_records',
+    description: 'attendance percentages match present ÷ records',
+    status:
+      attFormulaChecked === 0
+        ? 'not_applicable'
+        : attFormulaMismatches === 0
+          ? 'passed'
+          : 'failed',
+    checkedCount: attFormulaChecked,
+    mismatchCount: attFormulaMismatches,
+  });
+
+  // 2. Present + absent equals attendance records
+  let countsChecked = 0;
+  let countsMismatches = 0;
+  for (const row of dataset.attendanceRecords) {
+    if (
+      row.presentCount !== null &&
+      row.absentCount !== null &&
+      row.attendanceRecords !== null
+    ) {
+      countsChecked += 1;
+      if (row.presentCount + row.absentCount !== row.attendanceRecords) {
+        countsMismatches += 1;
+      }
+    }
+  }
+  checks.push({
+    check: 'present_plus_absent_matches_records',
+    description: 'present + absent counts equal total attendance records',
+    status:
+      countsChecked === 0
+        ? 'not_applicable'
+        : countsMismatches === 0
+          ? 'passed'
+          : 'failed',
+    checkedCount: countsChecked,
+    mismatchCount: countsMismatches,
+  });
+
+  // 3. Summary sessions match Activities completed sessions
+  const overlappingSessionMonths = metrics.orderedSummary.filter(
+    (s) =>
+      s.sessionsConducted !== null &&
+      metrics.monthlyActivities.some(
+        (a) => normalizeMonthKey(a.month) === normalizeMonthKey(s.month)
+      )
+  ).length;
+  checks.push({
+    check: 'summary_sessions_match_activities_completed',
+    description: 'Programme Summary sessions match Activities completed totals',
+    status:
+      overlappingSessionMonths === 0
+        ? 'not_applicable'
+        : metrics.sessionDiscrepancies.length === 0
+          ? 'passed'
+          : 'failed',
+    checkedCount: overlappingSessionMonths,
+    mismatchCount: metrics.sessionDiscrepancies.length,
+  });
+
+  // 4. Summary attendance % matches Attendance Monitoring %
+  const overlappingAttMonths = metrics.orderedSummary.filter(
+    (s) =>
+      s.attendancePercent !== null &&
+      dataset.attendanceRecords.some(
+        (a) =>
+          a.attendancePercent !== null &&
+          normalizeMonthKey(a.month) === normalizeMonthKey(s.month)
+      )
+  ).length;
+  checks.push({
+    check: 'summary_attendance_matches_monitoring',
+    description: 'Programme Summary attendance percentages match Attendance Monitoring',
+    status:
+      overlappingAttMonths === 0
+        ? 'not_applicable'
+        : metrics.attendanceDiscrepancies.length === 0
+          ? 'passed'
+          : 'failed',
+    checkedCount: overlappingAttMonths,
+    mismatchCount: metrics.attendanceDiscrepancies.length,
+  });
+
+  // 5. Latest summary enrolled count matches Beneficiary row count
+  const latestSummaryEnrolled = [...metrics.orderedSummary]
+    .reverse()
+    .find((r) => r.beneficiariesEnrolled !== null)?.beneficiariesEnrolled ?? null;
+  const enrolledCheckApplicable =
+    latestSummaryEnrolled !== null && dataset.beneficiaries.length > 0;
+  const enrolledMismatch =
+    enrolledCheckApplicable && latestSummaryEnrolled !== dataset.beneficiaries.length
+      ? 1
+      : 0;
+  checks.push({
+    check: 'summary_enrolled_matches_beneficiary_rows',
+    description: 'latest Programme Summary enrolled count matches total beneficiary rows',
+    status: !enrolledCheckApplicable
+      ? 'not_applicable'
+      : enrolledMismatch === 0
+        ? 'passed'
+        : 'failed',
+    checkedCount: enrolledCheckApplicable ? 1 : 0,
+    mismatchCount: enrolledMismatch,
+  });
+
+  return checks;
+}
+

@@ -1827,3 +1827,136 @@ export function downloadProgrammeReportMarkdown(
   document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
 }
+
+const BRIGHTSTART_SUMMARY_HEADERS = [
+  'Reporting Period',
+  'Children Enrolled',
+  'Classes Held',
+  'Avg. Attendance (%)',
+  'Students Tested',
+  'Children Progressed',
+];
+
+const BRIGHTSTART_SUMMARY_ROWS: (string | number)[][] = [
+  ['Jan 2026', 18, 20, 86.7, 0, 0],
+  ['Feb 2026', 20, 22, 88.0, 10, 6],
+  ['Mar 2026', 22, 24, 81.4, 14, 10],
+  ['Apr 2026', 24, 18, 74.3, 16, 11],
+  ['May 2026', 24, 25, 83.3, 18, 13],
+  ['Jun 2026', 24, 26, 89.1, 20, 15],
+];
+
+const BRIGHTSTART_BENEFICIARIES_HEADERS = [
+  'Student ID',
+  'Month Enrolled',
+  'Current Status',
+  'Assessed',
+  'Pre Score',
+  'Post Score',
+  'Outcome Status',
+];
+
+const BRIGHTSTART_BENEFICIARIES_ROWS: (string | number | null)[][] = [
+  ['BS-001', 'Jan 2026', 'Active', 'Yes', 42, 68, 'Improved'],
+  ['BS-002', 'Jan 2026', 'Active', 'Yes', 38, 55, 'Improved'],
+  ['BS-003', 'Jan 2026', 'Active', 'Yes', 50, 50, 'No change'],
+  ['BS-004', 'Jan 2026', 'Active', 'Yes', 45, 72, 'Improved'],
+  ['BS-005', 'Jan 2026', 'Active', 'Yes', 30, 48, 'Improved'],
+  ['BS-006', 'Jan 2026', 'Active', 'Yes', 60, 79, 'Improved'],
+  ['BS-007', 'Jan 2026', 'Active', 'Yes', 52, 47, 'Declined'],
+  ['BS-008', 'Jan 2026', 'Active', 'Yes', 35, 58, 'Improved'],
+  ['BS-009', 'Jan 2026', 'Active', 'Yes', 48, 66, 'Improved'],
+  ['BS-010', 'Jan 2026', 'Completed', 'Yes', 65, 86, 'Improved'],
+  ['BS-011', 'Jan 2026', 'Active', 'Yes', 40, 40, 'No change'],
+  ['BS-012', 'Jan 2026', 'Active', 'Yes', 28, 51, 'Improved'],
+  ['BS-013', 'Jan 2026', 'Active', 'Yes', 54, 70, 'Improved'],
+  ['BS-014', 'Jan 2026', 'Active', 'Yes', 46, 63, 'Improved'],
+  ['BS-015', 'Jan 2026', 'Inactive', 'Yes', 39, 34, 'Declined'],
+  ['BS-016', 'Jan 2026', 'Active', 'Yes', 55, 74, 'Improved'],
+  ['BS-017', 'Jan 2026', 'Active', 'Yes', 44, 44, 'No change'],
+  ['BS-018', 'Jan 2026', 'Active', 'Yes', 33, 57, 'Improved'],
+  ['BS-019', 'Feb 2026', 'Active', 'Yes', 41, 62, 'Improved'],
+  ['BS-020', 'Feb 2026', 'Active', 'Yes', 49, 69, 'Improved'],
+  ['BS-021', 'Mar 2026', 'Active', 'No', null, null, 'Pending'],
+  ['BS-022', 'Mar 2026', 'Active', 'No', null, null, 'Pending'],
+  ['BS-023', 'Apr 2026', 'Active', 'No', null, null, 'Pending'],
+  ['BS-024', 'Apr 2026', 'Active', 'No', null, null, 'Pending'],
+];
+
+const BRIGHTSTART_ACTIVITIES_HEADERS = [
+  'Activity ID',
+  'Month',
+  'Activity Name',
+  'Sessions Planned',
+  'Sessions Completed',
+];
+
+const BRIGHTSTART_ACTIVITIES_ROWS: (string | number)[][] = [
+  ['ACT-101', 'Jan 2026', 'Reading Circle', 10, 10],
+  ['ACT-102', 'Jan 2026', 'Phonics Lab', 8, 6],
+  ['ACT-103', 'Jan 2026', 'Parent Literacy Talk', 4, 4],
+  ['ACT-104', 'Feb 2026', 'Reading Circle', 12, 11],
+  ['ACT-105', 'Feb 2026', 'Phonics Lab', 8, 7],
+  ['ACT-106', 'Feb 2026', 'Library Hour', 4, 4],
+  ['ACT-107', 'Mar 2026', 'Reading Circle', 12, 12],
+  ['ACT-108', 'Mar 2026', 'Phonics Lab', 8, 8],
+  ['ACT-109', 'Mar 2026', 'Story Writing', 4, 4],
+  ['ACT-110', 'Apr 2026', 'Reading Circle', 12, 9],
+  ['ACT-111', 'Apr 2026', 'Phonics Lab', 8, 6],
+  ['ACT-112', 'Apr 2026', 'Library Hour', 4, 3],
+  ['ACT-113', 'May 2026', 'Reading Circle', 12, 12],
+  ['ACT-114', 'May 2026', 'Phonics Lab', 8, 8],
+  ['ACT-115', 'May 2026', 'Story Writing', 5, 5],
+  ['ACT-116', 'Jun 2026', 'Reading Circle', 12, 12],
+  ['ACT-117', 'Jun 2026', 'Phonics Lab', 8, 8],
+  ['ACT-118', 'Jun 2026', 'Assessment Review', 6, 6],
+];
+
+const BRIGHTSTART_ATTENDANCE_HEADERS = [
+  'Month',
+  'Attendance Records',
+  'Present Count',
+  'Absent Count',
+  'Attendance %',
+];
+
+const BRIGHTSTART_ATTENDANCE_ROWS: (string | number)[][] = [
+  ['Jan 2026', 360, 312, 48, 86.7],
+  ['Feb 2026', 440, 387, 53, 88.0],
+  ['Mar 2026', 528, 430, 98, 81.4],
+  ['Apr 2026', 432, 321, 111, 74.3],
+  ['May 2026', 600, 500, 100, 83.3],
+  ['Jun 2026', 624, 556, 68, 89.1],
+];
+
+/**
+ * Downloads a fictional 4-sheet BrightStart Excel workbook (.xlsx) for testing uploads.
+ */
+export function downloadBrightStartTestWorkbook() {
+  const wb = XLSX.utils.book_new();
+  const sheets: { name: string; data: (string | number | null)[][] }[] = [
+    { name: 'Programme Summary', data: [BRIGHTSTART_SUMMARY_HEADERS, ...BRIGHTSTART_SUMMARY_ROWS] },
+    { name: 'Beneficiaries', data: [BRIGHTSTART_BENEFICIARIES_HEADERS, ...BRIGHTSTART_BENEFICIARIES_ROWS] },
+    { name: 'Activities', data: [BRIGHTSTART_ACTIVITIES_HEADERS, ...BRIGHTSTART_ACTIVITIES_ROWS] },
+    { name: 'Attendance', data: [BRIGHTSTART_ATTENDANCE_HEADERS, ...BRIGHTSTART_ATTENDANCE_ROWS] },
+  ];
+
+  for (const sheet of sheets) {
+    const ws = XLSX.utils.aoa_to_sheet(sheet.data);
+    XLSX.utils.book_append_sheet(wb, ws, sheet.name);
+  }
+
+  XLSX.writeFile(wb, 'BrightStart_Test_Data.xlsx');
+}
+
+/**
+ * Downloads a fictional BrightStart Programme Summary CSV with alternate headers for testing column matching.
+ */
+export function downloadBrightStartTestCsv() {
+  triggerCsvDownload(
+    'brightstart_programme_summary.csv',
+    BRIGHTSTART_SUMMARY_HEADERS,
+    BRIGHTSTART_SUMMARY_ROWS
+  );
+}
+

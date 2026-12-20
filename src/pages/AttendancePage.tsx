@@ -27,6 +27,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ATTENDANCE_ATTENTION_THRESHOLD } from '../data/sampleData';
 import type { AttendanceRecord, PageId, ProgrammeMetrics } from '../types/programme';
 import {
+  buildAttendanceTrendCaption,
   formatNumber,
   formatPercent,
   rollupDailyAttendanceToMonthly,
@@ -595,13 +596,9 @@ export function AttendancePage({
               </ResponsiveContainer>
             </div>
             <p className="text-sm text-slate-700 pt-3 border-t border-slate-100 leading-snug">
-              {attendanceRows.length >= 2
-                ? `Attendance moved from ${formatPercent(attendanceRows[0].attendancePercent)} in ${attendanceRows[0].month} to ${formatPercent(
-                    attendanceRows[attendanceRows.length - 1].attendancePercent
-                  )} in ${attendanceRows[attendanceRows.length - 1].month}.`
-                : attendanceRows.length === 1
-                  ? `Showing ${attendanceRows[0].month} attendance at ${formatPercent(attendanceRows[0].attendancePercent)}.`
-                  : 'Add at least one period with an attendance percentage to display the trend.'}
+              {attendanceRows.length > 0
+                ? buildAttendanceTrendCaption(attendanceRows, threshold)
+                : 'Add at least one period with an attendance percentage to display the trend.'}
             </p>
           </section>
 

@@ -46,7 +46,11 @@ import type {
   ProgrammeDataset,
   ProgrammeMetrics,
 } from '../types/programme';
-import { formatNumber, formatPercent } from '../utils/analytics';
+import {
+  buildAttendanceTrendCaption,
+  formatNumber,
+  formatPercent,
+} from '../utils/analytics';
 
 interface DashboardPageProps {
   dataset: ProgrammeDataset;
@@ -427,29 +431,10 @@ export function DashboardPage({
     return `Enrolment stayed steady at ${last.beneficiariesEnrolled} from ${first.month} through ${last.month}.`;
   })();
 
-  const attendanceCaption = (() => {
-    const pts = metrics.attendanceSeries.filter(
-      (r): r is typeof r & { attendancePercent: number } => r.attendancePercent !== null
-    );
-    if (pts.length === 0) return '';
-    const below = pts.filter((p) => p.attendancePercent < ATTENDANCE_ATTENTION_THRESHOLD);
-    if (below.length === 0) {
-      return `Attendance stayed at or above our ${ATTENDANCE_ATTENTION_THRESHOLD}% target across all ${pts.length} period${pts.length === 1 ? '' : 's'}.`;
-    }
-    // Check if trailing consecutive months are below target ("since X")
-    let trailingStart: string | null = null;
-    for (let i = pts.length - 1; i >= 0; i--) {
-      if (pts[i].attendancePercent < ATTENDANCE_ATTENTION_THRESHOLD) {
-        trailingStart = pts[i].month;
-      } else {
-        break;
-      }
-    }
-    if (trailingStart && below.length >= 2 && pts[pts.length - 1].attendancePercent < ATTENDANCE_ATTENTION_THRESHOLD) {
-      return `Attendance has dropped below our ${ATTENDANCE_ATTENTION_THRESHOLD}% target since ${trailingStart}.`;
-    }
-    return `Attendance fell below our ${ATTENDANCE_ATTENTION_THRESHOLD}% target in ${below.map((b) => b.month).join(', ')}.`;
-  })();
+  const attendanceCaption = buildAttendanceTrendCaption(
+    metrics.attendanceSeries,
+    ATTENDANCE_ATTENTION_THRESHOLD
+  );
 
   const sessionsCaption = (() => {
     if (showSummarySessionsBar) {

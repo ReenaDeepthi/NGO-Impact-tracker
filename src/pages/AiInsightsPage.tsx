@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Loader2,
+  RotateCcw,
   Sparkles,
   TrendingUp,
   AlertTriangle,
@@ -18,6 +19,7 @@ import type {
   ProgrammeMetrics,
   SavedAiInsights,
 } from '../types/programme';
+import { buildConsistencyChecks } from '../utils/analytics';
 
 interface AiInsightsPageProps {
   dataset: ProgrammeDataset;
@@ -93,8 +95,11 @@ const SECTION_CONFIG: {
   },
 ];
 
+const ANALYSIS_TIMEOUT_MS = 90_000;
+
 function countWords(analysis: AnalysisSections): number {
-  const combined = Object.values(analysis).join(' ').trim();
+  const parts = SECTION_CONFIG.flatMap(({ key, heading }) => [heading, analysis[key] ?? '']);
+  const combined = parts.join(' ').trim();
   if (!combined) return 0;
   return combined.split(/\s+/).length;
 }
@@ -115,6 +120,17 @@ export function AiInsightsPage({
   const [generatedAt, setGeneratedAt] = useState<string | null>(
     savedInsights?.generatedAt ?? null
   );
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const timeoutIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutIdRef.current !== null) {
+        window.clearTimeout(timeoutIdRef.current);
+      }
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   const totalRecords =
     dataset.programmeSummary.length +
@@ -134,8 +150,23 @@ export function AiInsightsPage({
       return;
     }
 
+    if (timeoutIdRef.current !== null) {
+      window.clearTimeout(timeoutIdRef.current);
+      timeoutIdRef.current = null;
+    }
+    abortControllerRef.current?.abort();
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    let didTimeout = false;
+    timeoutIdRef.current = window.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, ANALYSIS_TIMEOUT_MS);
+
     setIsLoading(true);
     try {
+      const consistencyChecks = buildConsistencyChecks(dataset, metrics);
       const payload = {
         isSampleData: dataset.isSampleData,
         datasetCounts: {
@@ -204,6 +235,7 @@ export function AiInsightsPage({
         beneficiaryStatusCounts: metrics.beneficiaryStatusCounts,
         sessionDiscrepancies: metrics.sessionDiscrepancies,
         attendanceDiscrepancies: metrics.attendanceDiscrepancies,
+        consistencyChecks,
         missingDatasets: metrics.missingDatasets,
         warnings: metrics.warnings,
       };
@@ -212,6 +244,7 @@ export function AiInsightsPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
 
       const data = (await response.json().catch(() => ({}))) as {
@@ -238,12 +271,27 @@ export function AiInsightsPage({
         sourceLabel: dataset.sourceLabel,
         isSampleData: dataset.isSampleData,
       });
-    } catch {
+    } catch (err) {
       setAnalysis(null);
-      setError(
-        'Could not reach the analysis service. Please check your connection and try again.'
-      );
+      if (didTimeout) {
+        setError(
+          'This took longer than 90 seconds, so we stopped waiting. No analysis was made up — please try again.'
+        );
+      } else if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      } else {
+        setError(
+          'Could not reach the analysis service. Please check your connection and try again.'
+        );
+      }
     } finally {
+      if (timeoutIdRef.current !== null) {
+        window.clearTimeout(timeoutIdRef.current);
+        timeoutIdRef.current = null;
+      }
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setIsLoading(false);
     }
   };
@@ -330,15 +378,27 @@ export function AiInsightsPage({
       {error && (
         <div
           role="alert"
-          className="bg-red-50 border border-red-200 rounded-xl p-5 flex items-start gap-3"
+          className="bg-red-50 border border-red-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
-          <AlertCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-red-900">
-              Analysis could not be completed
-            </p>
-            <p className="text-sm text-red-800 leading-relaxed">{error}</p>
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-red-900">
+                Analysis could not be completed
+              </p>
+              <p className="text-sm text-red-800 leading-relaxed">{error}</p>
+            </div>
           </div>
+          {hasData && (
+            <button
+              type="button"
+              onClick={handleAnalyse}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold text-red-900 bg-white border border-red-300 hover:bg-red-100 rounded-xl transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Try again
+            </button>
+          )}
         </div>
       )}
 
@@ -352,8 +412,11 @@ export function AiInsightsPage({
           <h3 className="font-display text-lg font-semibold text-navy-900">
             Reviewing your loaded programme data...
           </h3>
-          <p className="text-sm text-slate-600 max-w-md mx-auto">
-            Preparing a short plain-language summary under 300 words based strictly on the numbers loaded in the dashboard.
+          <p className="text-sm font-medium text-teal-800">
+            This can take up to a minute.
+          </p>
+          <p className="text-xs text-slate-600 max-w-md mx-auto">
+            Preparing a short plain-language summary under 300 words (including headings) based strictly on the numbers loaded in the dashboard.
           </p>
         </section>
       )}
